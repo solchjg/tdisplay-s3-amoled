@@ -83,7 +83,7 @@ before it carries a test whose result counts. The build, step by step, is
 4. The read-only root with an overlay: `sudo raspi-config nonint do_overlayfs 0`,
    after the harness and its settings are final. Logs and evidence go to a
    small writable data partition (or the SSD) mounted with `sync`, never the root.
-5. `bench-watch` (project files, `bench-watch/`) as a service, logging power,
+5. `bench-watch` (`tools/outdoor-node/`, [bench-watch.md](bench-watch.md)) as a service, logging power,
    throttling, temperature, USB attach and detach.
 6. `uhubctl` installed; the DUT's hub port named in the harness slot config.
 7. The EN and BOOT lines: the harness's GPIO pair (BCM 17 EN, BCM 18 BOOT),

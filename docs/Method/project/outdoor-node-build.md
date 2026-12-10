@@ -234,7 +234,7 @@ test runs again.
    BME280 shield below it in free air, the antenna with a clear view of the sky.
 3. Power the injector; from the laptop, `curl $TESTBENCH_URL/api/devices` and
    on the node `sudo odn-check.sh`.
-4. Start `link-watch.sh` (project files, `bench-watch/`) on the laptop for
+4. Start `tools/outdoor-node/link-watch.sh` ([bench-watch.md](bench-watch.md)) on the laptop for
    ODN-12 and the ODN-04 serial capture for ODN-13.
 
 Check: ODN-12 (24 h) and ODN-13 (72 h, with rain or the hose test) pass. The

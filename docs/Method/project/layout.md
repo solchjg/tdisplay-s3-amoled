@@ -237,5 +237,8 @@ wiring are in [`feathers3-build.md`](feathers3-build.md).
   across wakes runs with the board off the bench USB, its emails as the evidence.
 - Outdoors, the DUT runs on a second testbench next to it, the outdoor node, with its
   acceptance tests ODN-01 … ODN-13: [`outdoor-node.md`](outdoor-node.md).
+- The bench host's health logger, the laptop's link logger and the hardening list:
+  [`bench-watch.md`](bench-watch.md). The Waveshare SIM7670G board, which `/api/flash`
+  cannot flash, is flashed by hand on the Pi: [`hand-flash.md`](hand-flash.md).
 - The DUT's station MAC is in eFuse and survives flashes and factory resets. The router
   reserves `192.168.40.150` for it on the `IOTID` network.
