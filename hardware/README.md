@@ -134,38 +134,11 @@ Besides the boards' own parts, the build needs:
 - **The OLED's detect bridge.** On the 3.12" OLED module, bridge pins 1 and 3 (the first
   two pins of the same row) on its back, so R12 sees ground only when the OLED is plugged in.
 
-## 5. Test each board before it goes in
+## 5. Check each board before it goes in
 
-**Carrier**, before the Feather goes in:
-
-- [ ] No short between 3V3, VSW, VBAT and GND.
-- [ ] With 3.3 V applied at J15 pin 4, VSW reads 0 V.
-- [ ] Pulling J1 pin 5 (GPIO 17) briefly to 3V3 turns VSW on, and it stays on. Pulling
-      it to GND turns VSW off, and it stays off.
-- [ ] With the shared battery: J27 pin 2 reads the Feather's battery voltage and pin 1
-      reads GND. Check the lead's polarity with a meter before it goes onto the
-      Notecarrier header.
-
-**Analog board**, with a 3.7 V bench supply on J1's VBAT and GND, and J1's EN tied to VBAT:
-
-- [ ] Without EN, nothing on the field side has voltage.
-- [ ] With EN, the boost gives about 5.1 V, the field side 24 V between the probe's PV
-      terminal and GI, and V33I about 3.25 V.
-- [ ] Short the loop terminals through an ammeter and trim RV1 to 25 – 30 mA. Do the
-      same at the probe terminal with RV2, trimmed to about 25 mA.
-- [ ] Between any board-side point and any field-side point, a meter reads open circuit.
-
-**Serial board**, set up the same way on J1:
-
-- [ ] With EN, the boost gives about 4.7 V and the sensor terminal about 5 V between
-      V5I and GI.
-- [ ] Between the board and field sides, a meter reads open circuit.
-
-**Together**, with the Feather and the boards fitted: flash the firmware (the FeatherS3D
-build, FSD §40), and confirm that each part shows up: the display, the microSD, the RTC,
-the Notecard, the BME280 and the ADS1115 at 0x49 on I2C2 with the analog board enabled.
-The probe programs under `commissioning/` (`feathers3-probe`, `loop-probe`,
-`fs3-epaper-probe`, `fs3-oled-probe`) check one part at a time.
+[checkout.md](checkout.md) is the checkout for all three boards: receiving inspection
+(with what PCBWay's assembly photos show), the boards unpowered, each powered alone,
+isolation, the boards together on the bench and the sleep current.
 
 ## 6. Install
 
