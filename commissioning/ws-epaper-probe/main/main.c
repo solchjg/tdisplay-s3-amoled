@@ -22,7 +22,7 @@
 // Waveshare's V3 sequence (see v3_init): its runs alternate between the test
 // screen with five partials and the font page, then a "Sleeping" page and
 // the controller's deep sleep. The HAT's VCC comes from the display supply
-// (the Pololu switch, GPIO 17): on at boot, off with every panel line an
+// (its switch on GPIO 17): on at boot, off with every panel line an
 // input before the ESP32 deep-sleeps for 60 s, for the sleep current.
 // Before the panel, each run mounts the microSD breakout on the same supply
 // and bus (FSD §40.2, FR-40.14: SO GPIO 37, CS GPIO 38, the panel's CS held
@@ -685,8 +685,8 @@ static void font_page(int run)
 
 #ifdef PROBE_EPD213
 
-// The HAT's VCC from the display supply (§40.2, FR-40.4): the Pololu 2808's
-// CTRL on GPIO 17 latches, so it is driven high (on) or low (off) for 10 ms
+// The HAT's VCC from the display supply (§40.2, FR-40.4): the switch's
+// CTRL on GPIO 17 latches, so it is driven high (on) or low (off) for 50 ms
 // and then left floating, as lcd_cell.c does. The HAT draws 2.8 mA whenever
 // it is powered, its controller asleep or not.
 #define PIN_SUPPLY 17
@@ -696,7 +696,7 @@ static void supply_ctrl(int level)
     gpio_config_t c = {.pin_bit_mask = 1ULL << PIN_SUPPLY, .mode = GPIO_MODE_OUTPUT};
     gpio_config(&c);
     gpio_set_level(PIN_SUPPLY, level);
-    vTaskDelay(pdMS_TO_TICKS(10));
+    vTaskDelay(pdMS_TO_TICKS(50));
     c.mode = GPIO_MODE_INPUT;
     gpio_config(&c);
 }

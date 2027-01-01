@@ -5,8 +5,11 @@ sources that switch the two supplies, so a moved pin or a supply step out of
 order fails here before the bench.
 """
 
+import ast
 import pathlib
 import re
+
+import pytest
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 
@@ -125,3 +128,68 @@ def test_field_supplies_off_in_sleep():
 def test_loop_keeps_the_shared_bus():
     fb = body("components/loop/loop.c", "static esp_err_t float_bus(void)")
     assert fb.index("#if BOARD_LOOP_PORT == BOARD_SENSOR_PORT") < fb.index("return ESP_OK;") < fb.index("gpio_config(")
+
+
+SUPPLY_DRIVERS = ["components/lcd/lcd_cell.c", "commissioning/fs3-survey/main/main.c",
+                  "commissioning/ws-epaper-probe/main/main.c", "commissioning/feathers3-probe/main/main.c"]
+
+
+# TC-FS3-06 · FR-40.4: the carrier's TPS22917 latches through its own output,
+# which takes about 4 ms to rise and longer to discharge, so CTRL is driven for
+# 50 ms before it floats. A 10 ms delay is one 100 Hz tick: 0 to 10 ms.
+@pytest.mark.parametrize("path", SUPPLY_DRIVERS)
+def test_display_supply_held_until_it_latches(path):
+    ctrl = body(path, "static void supply_ctrl(int level)")
+    held = ctrl.split("gpio_set_level(", 1)[1].split("GPIO_MODE_INPUT", 1)[0]
+    ms = re.search(r"(?:pdMS_TO_TICKS|wait_ms)\((\d+)\)", held)
+    assert ms and int(ms.group(1)) >= 50
+
+
+def carrier_pins():
+    """{net: GPIO} from the carrier's netlist.py: the Feather's two headers."""
+    src = (ROOT / "hardware/fs3-survey-carrier/netlist.py").read_text()
+    env = {"GND": "GND", "V33": "+3V3", "LDO2": "+3V3_LDO2", "VBAT": "VBAT"}
+    lists = {}
+    for node in ast.parse(src).body:
+        if isinstance(node, ast.Assign) and getattr(node.targets[0], "id", "").startswith("FEATHER_"):
+            lists[node.targets[0].id] = [env[e.id] if isinstance(e, ast.Name) else e.value
+                                         for e in node.value.elts]
+    pins = {}
+    for side in ("LONG", "SHORT"):
+        nets, names = lists[f"FEATHER_{side}"], lists[f"FEATHER_{side}_PIN"]
+        assert len(nets) == len(names)
+        pins.update({net: int(name[2:]) for net, name in zip(nets, names) if name.startswith("IO")})
+    return pins
+
+
+# TC-FS3-07 · §40.2: the survey carrier's nets land on the pins the build uses
+def test_carrier_matches_the_build():
+    pins = carrier_pins()
+    for net, name in {"DISP_CTRL": "DISPLAY_SUPPLY", "ANA_EN": "LOOP_SUPPLY", "SER_EN": "SERIAL_SUPPLY",
+                      "SCK": "OLED_SCK", "MOSI": "OLED_MOSI", "IO11": "OLED_CS", "IO12": "OLED_RST",
+                      "EPD_DC": "OLED_DC", "EPD_CS": "EPD_CS", "EPD_RST": "EPD_RST", "EPD_BUSY": "EPD_BUSY",
+                      "SDA1": "ALWAYS_SDA", "SCL1": "ALWAYS_SCL"}.items():
+        assert pins[net] == board(f"BOARD_{name}"), net
+    assert pins["KEY"] == int(config(*FS3)["SETUP_CHECK_KEY_GPIO"])
+
+
+# TC-FS3-07 · the same for the site survey, which also uses the card and the key's LED
+def test_carrier_matches_the_survey():
+    src = (ROOT / "commissioning/fs3-survey/main/main.c").read_text()
+    survey = {k: int(v) for k, v in re.findall(r"#define (\w+) (\d+)\b", src)}
+    pins = carrier_pins()
+    for net, name in {"DISP_CTRL": "PIN_SUPPLY", "SCK": "PIN_SCK", "MOSI": "PIN_MOSI", "MISO": "PIN_MISO",
+                      "SD_CS": "PIN_SD_CS", "EPD_CS": "PIN_CS", "EPD_DC": "PIN_DC", "EPD_RST": "PIN_RST",
+                      "EPD_BUSY": "PIN_BUSY", "KEY": "PIN_KEY", "KEY_LED": "PIN_KEY_LED", "IO0": "PIN_BOOT",
+                      "SDA1": "I2C1_SDA", "SCL1": "I2C1_SCL"}.items():
+        assert pins[net] == survey[name], net
+
+
+# TC-FS3-08 · on the carrier the probe's pin walk is off by default: it would
+# switch the add-on boards' supplies and drive against the serial isolator
+def test_probe_walk_off_on_the_carrier():
+    k = (ROOT / "commissioning/feathers3-probe/main/Kconfig.projbuild").read_text()
+    carrier = k.split("config PROBE_CARRIER", 1)[1].split("\nconfig ", 1)[0]
+    assert "default y" in carrier
+    walk = k.split("config PROBE_WALK_S", 1)[1].split("\nconfig ", 1)[0]
+    assert walk.index("default 0 if PROBE_CARRIER") < walk.index("default 8")

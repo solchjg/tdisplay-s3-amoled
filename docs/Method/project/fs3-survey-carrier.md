@@ -69,8 +69,9 @@ The carrier adds no I2C pull-ups: each bus keeps the one set it has today.
 
 **Display supply.** A TI TPS22917 load switch (U1) takes LDO1's 3.3 V and
 feeds VSW: the e-paper, the microSD and their pull-ups. It replaces the
-Pololu #2808 and keeps its behaviour, so the survey firmware does not change.
-GPIO 17 drives ON high or low for 10 ms and then floats. R4 (2.2 MΩ) from VSW
+Pololu #2808 and keeps its behaviour, but it latches through
+its own output, so the drive must outlast VSW's rise or fall. GPIO 17 drives ON
+high or low for 50 ms and then floats. R4 (2.2 MΩ) from VSW
 back to ON then holds the state, the way the Pololu's latch did. When the
 switch is on, VSW holds ON high: the TPS22917 removes its ON pull-down above
 1 V and leaks at most 10 nA there. When it is off, the switch's 750 kΩ smart

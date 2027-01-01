@@ -56,7 +56,7 @@
 #define BOARD_EPD_CS 5
 #define BOARD_EPD_BUSY 10
 #define BOARD_EPD_RST 7
-#define BOARD_DISPLAY_SUPPLY 17  // the Pololu switch's CTRL (FR-40.4)
+#define BOARD_DISPLAY_SUPPLY 17  // the display switch's CTRL (FR-40.4)
 // The antenna select (§40.2): low, the chip antenna.
 #define BOARD_ANTENNA_SELECT 41
 

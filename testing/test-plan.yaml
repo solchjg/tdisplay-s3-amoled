@@ -4277,3 +4277,39 @@ tests:
     observable: "ul_parse_displays keeps both on when none is stored, keeps an absent or empty field and refuses any value but on or off; the settings read shows the Notecard's fields then epaper and oled, the BLE form's rules match it and the portal form (the Notecard's section then DISPLAYS_HTML); the T-Display build shows neither"
     impl: [tests/host/test_uplink.py::test_displays_settings, tests/host/test_ble_setup.py::test_displays_dump_and_form, tests/host/test_ble_setup.py::test_form_rules_match_the_portal_form]
     result: {status: not done}
+  - id: TC-FS3-06
+    title: "The display supply's CTRL held until the carrier's switch has latched"
+    shape: atomic
+    kind: standard
+    wave: 1
+    fsd_phase: 21
+    tier: host
+    verifies: [FR-40.4]
+    needs: []
+    observable: "every program that switches the display supply drives CTRL for at least 50 ms before it floats, longer than the TPS22917's output takes to rise or discharge"
+    impl: tests/host/test_feathers3.py::test_display_supply_held_until_it_latches
+    result: {status: not done}
+  - id: TC-FS3-07
+    title: "The survey carrier's nets land on the pins the build and the site survey use"
+    shape: atomic
+    kind: standard
+    wave: 1
+    fsd_phase: 21
+    tier: host
+    verifies: [FR-40.1]
+    needs: []
+    observable: "the Feather headers in the carrier's netlist.py put the display supply, SPI2, both displays, I2C1, the field supplies and the key on board.h's and sdkconfig.feathers3's pins, and the card and the key's LED on fs3-survey's"
+    impl: [tests/host/test_feathers3.py::test_carrier_matches_the_build, tests/host/test_feathers3.py::test_carrier_matches_the_survey]
+    result: {status: not done}
+  - id: TC-FS3-08
+    title: "The hardware probe's pin walk is off by default on the carrier"
+    shape: atomic
+    kind: standard
+    wave: 1
+    fsd_phase: 21
+    tier: host
+    verifies: []
+    needs: []
+    observable: "feathers3-probe's Kconfig defaults to the carrier with a walk of 0 s, so no add-on supply is switched and the serial isolator's output is not driven"
+    impl: tests/host/test_feathers3.py::test_probe_walk_off_on_the_carrier
+    result: {status: not done}

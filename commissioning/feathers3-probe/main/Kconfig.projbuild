@@ -1,5 +1,19 @@
 menu "FeatherS3D probe"
 
+config PROBE_CARRIER
+    bool "The FeatherS3D sits in the survey carrier"
+    default y
+    help
+        Checks what the carrier adds: the pull-ups on GPIO 0 and GPIO 1, the
+        latching display supply, the analog board's enable and the key's LED,
+        and leaves the pin walk off. Off for a bare FeatherS3D.
+
+config PROBE_VSW_HOLD_S
+    int "Seconds the display supply stays on, its CTRL floating, for a meter on VSW"
+    depends on PROBE_CARRIER
+    default 10
+    range 1 60
+
 config PROBE_LDO2_HOLD_S
     int "Seconds LDO2 stays off, then on, for the meter on socket I2C2's 3V3"
     default 10
@@ -12,8 +26,13 @@ config PROBE_KEY_S
 
 config PROBE_WALK_S
     int "Seconds each header pin toggles in the pin walk (0: no walk)"
+    default 0 if PROBE_CARRIER
     default 8
     range 0 30
+    help
+        On the carrier the walk would switch the display supply and both
+        add-on boards' supplies and drive against the serial isolator's
+        output: unplug J4, J5, J12, J13 and J16 before turning it on there.
 
 config PROBE_SLEEP_S
     int "Seconds of deep sleep for the current measurement (0: no sleep)"
