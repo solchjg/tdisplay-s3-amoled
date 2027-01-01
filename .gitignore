@@ -8,3 +8,7 @@ __pycache__/
 tests/target/*/partitions.csv
 commissioning/*/partitions.csv
 tests/target/*/dependencies.lock
+
+# Local bench downloads and raw captures (FIRMWARE_DIR artefacts, EVIDENCE_DIR logs)
+art*/
+evidence*/
