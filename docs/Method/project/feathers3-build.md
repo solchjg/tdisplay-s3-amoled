@@ -70,6 +70,10 @@ shows where each of its parts sits.
 
 ## The bench lines
 
+On the [survey carrier](fs3-survey-carrier.md) these diodes and the pull-ups that make
+the `config.txt` line unnecessary are on the board: wire the slot to J14. The rest of
+this section is for a FeatherS3D wired by hand.
+
 The testbench Pi drives its EN and BOOT GPIOs push-pull and leaves EN high
 after a reset, so each goes through a Schottky diode, its band (cathode) at the
 Pi (sheet 16). The Pi pulls RST or GPIO 0 to about 0.4 V; when it drives high

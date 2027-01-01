@@ -3,7 +3,7 @@
 // "survey:". Never released.
 //
 // A boot or key wake runs, in order:
-//   1. Power: the display supply (the Pololu switch, GPIO 17) and LDO2 (I2C2) on;
+//   1. Power: the display supply (its switch on GPIO 17) and LDO2 (I2C2) on;
 //      the microSD mounted (SPI2, CS 38); both panels looked for: the 2.13"
 //      e-Paper HAT (V3) on SPI2, found by its BUSY pulse, and a 1.3" SSD1306
 //      OLED at 0x3C on I2C2. The `display` setting picks the one drawn on.
@@ -60,7 +60,7 @@
 #include "text.h"
 
 // FSD §40.2 pins
-#define PIN_SUPPLY 17  // the Pololu switch's CTRL: high on, low off, then floating
+#define PIN_SUPPLY 17  // the display switch's CTRL: high on, low off, then floating
 #define PIN_LDO2 39    // I2C2's 3.3 V
 #define PIN_SCK 36
 #define PIN_MOSI 35
@@ -94,15 +94,17 @@
 
 // ---------------------------------------------------------------- supplies
 
-// Drives the Pololu switch's CTRL to level for 10 ms, then lets it float:
-// the switch latches the state, so the line needs no current afterwards.
+// Drives the display switch's CTRL to level for 50 ms, then lets it float: the
+// switch latches the state, so the line needs no current afterwards. The
+// carrier's TPS22917 latches through its output, which takes about 4 ms to
+// rise and longer to discharge; a 10 ms delay is one tick, 0 to 10 ms.
 static void supply_ctrl(int level)
 {
     gpio_hold_dis(PIN_SUPPLY);
     gpio_config_t c = {.pin_bit_mask = 1ULL << PIN_SUPPLY, .mode = GPIO_MODE_OUTPUT};
     gpio_config(&c);
     gpio_set_level(PIN_SUPPLY, level);
-    vTaskDelay(pdMS_TO_TICKS(10));
+    vTaskDelay(pdMS_TO_TICKS(50));
     c.mode = GPIO_MODE_INPUT;
     gpio_config(&c);
 }

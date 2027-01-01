@@ -1,14 +1,35 @@
 # Checkout: the carrier, the analog board and the serial board
 
 What to check on the three boards ([README](README.md)) when they arrive, in order:
-receiving inspection, the boards unpowered, each board powered alone, isolation, the
-boards together on the bench, then the sleep current. A board passes a step before it
-goes on to the next one. Record each result in the boxes and in the board's notes. Draft
+the bench set up, receiving inspection, the boards unpowered, each board powered alone,
+isolation, the FeatherS3D and the Notecarrier-X moved onto the carrier, the add-on boards
+on the bench, then the sleep current. A board passes a step before it goes on to the
+next one.
+
+**The carrier alone** needs only its own rows of steps 0, 1, 3 and 4, then steps 6 and 8.
+The analog and serial boards (steps 2, 5 and 7) can wait; leave J12 and J13 empty until
+they pass step 5. Record each result in the boxes and in the board's notes. Draft
 FSD §40.2's changes ([below](#after-checkout)) only once every step has passed.
 
 Bench equipment: a current-limited bench supply, a multimeter with a µA range, a 500 V
 insulation tester, a scope (or a logic analyser) for the serial line, a 4-20 mA
 calibrator, a 0 – 5 V reference, a loupe or microscope, isopropyl alcohol.
+
+## 0. Set up the bench
+
+- [ ] The testbench Pi powered and on the network: `http://192.168.2.230:8080` opens from the
+      computer that will flash.
+- [ ] The FeatherS3D, still in its old wiring, on its slot's USB data cable. The slot shows
+      an ESP32-S3 with MAC `44:1B:F6:DC:A3:78`; do not flash a slot showing another MAC.
+- [ ] Images built from the commit that holds this page: `feathers3-probe`, `fs3-epd213-probe` and
+      `fs3-survey` from the `Commissioning aids` workflow, the FeatherS3D build from `Build
+      Firmware`. Older images drive the display supply for one tick (0 – 10 ms), too short for
+      the carrier's switch: do not use them on the carrier.
+- [ ] **Baseline.** In the old wiring, run `fs3-survey` once where the Notecard has signal. Keep
+      its serial log, `/survey.csv` from the card and its Bluetooth settings: step 6 compares
+      with them.
+- [ ] Ready: the bench supply, the meter, a straight 8-way PH lead for the e-paper, Qwiic leads,
+      four M2.5 posts of 10 mm or more, two jumpers for J26.
 
 ## 1. Receiving inspection (every board)
 
@@ -66,8 +87,8 @@ A bench supply at 3.7 V, limited to 300 mA, stands in for the LiPo.
 
 - [ ] With 3.3 V applied at J15 pin 4, VSW reads 0 V.
 - [ ] Pulling J1 pin 5 (GPIO 17) briefly to 3V3 turns VSW on, and it stays on. Pulling
-      it to GND turns VSW off, and it stays off.
-- [ ] RST and GPIO 0 sit near 3.0 V through R10 and R11 with 3.3 V on the 3V3 pin.
+      it to GND turns VSW off, and it stays off. Repeat 10 times.
+- [ ] RST and GPIO 0 (J1 pins 1 and 3) read about 3.3 V through R10 and R11, with nothing on J14.
 - [ ] With jumpers on J26 1 – 2 and 3 – 4, each battery socket's pin 2 reaches its
       board's socket; without them, it does not.
 - [ ] With the shared battery: J27 pin 2 reads the Feather's battery voltage and pin 1
@@ -102,31 +123,123 @@ A bench supply at 3.7 V, limited to 300 mA, stands in for the LiPo.
       ([feathers3-build.md](../docs/Method/project/feathers3-build.md#to-check-before-wiring)
       item 5).
 
-## 6. Together on the bench
+## 6. Move the FeatherS3D and the Notecarrier-X onto the carrier
 
-The FeatherS3D in its sockets, both add-on boards on J12 and J13 with straight XH leads,
-the firmware's FeatherS3D build (FSD §40) or the probe programs under `commissioning/`.
+Make every change with USB out and both LiPos unplugged. Stop at the first line that
+differs from what is expected.
 
-- [ ] `feathers3-probe`: the always-on bus (0x36, 0x32, 0x17) and, with LDO2 on and
-      GPIO 18 high, the switched bus with the analog board's ADS1115 at 0x49; with GPIO 18
-      low, no 0x49 and the bus still works.
-- [ ] The displays through VSW (`fs3-epaper-probe`, `fs3-oled-probe`), the microSD, the key
-      and its LED.
-- [ ] The bench lines (C-40.9): the board reset and put in download mode from the bench,
-      and woken from sleep by RST, through D3 and D4.
-- [ ] The loop (NFR-29.1): the calibrator at 4, 8, 12, 16 and 20 mA, each value within
-      ±0.25 % of span.
+**6a. Take the old wiring apart**
+
+- [ ] Both USB cables out, then both LiPos unplugged.
+- [ ] Remove what the carrier replaces: the Pololu switch, the microSD breakout, the key's
+      pull-up and the bench lines' two diodes. No wire is left on the Feather's headers.
+- [ ] The Feather has straight male headers on its underside, 16 and 12 pins.
+
+**6b. The Feather alone** (no battery, no Notecarrier, no display, J12 and J13 empty)
+
+- [ ] Seat it with USB-C at the board edge marked `FEATHER: USB-C THIS EDGE`, RST in J1 pin 1.
+      Check that no pin is outside its socket.
+- [ ] USB in. Nothing warms up, and J15 pin 4 reads 3.3 V.
+- [ ] Check the MAC, then flash `feathers3-probe` (its carrier checks are on by default).
+      Expect these lines, with no `CHECK` beside them:
+
+| Line | Expect | If not |
+|------|--------|--------|
+| `carrier pull-ups` | `gpio0=1 gpio1=1 ok` | R11 or R1 |
+| `carrier vsw off` | `gpio37=0 gpio38=0 ok` | U1 stays on; R5, R6 |
+| `carrier vsw on`, `still on` | `gpio37=1 gpio38=1 ok`; J5 pin 1 reads 3.3 V meanwhile | U1, R4, C2; one pin only: R5 or R6 |
+| `carrier vsw off again` | `gpio37=0 gpio38=0 ok` | U1's discharge, R4 |
+| `carrier analog board` | `none (fine if J12 is empty)` | — |
+| `key gpio1 presses=` | The number of times SW1 was pressed | SW1, C6 |
+
+With no battery the gauge line means little, and with no Qwiic lead `i2c2 on` finds nothing.
+
+**6c. The two I2C buses**
+
+- [ ] USB out. A Qwiic lead from the Feather's I2C2 socket to J9; the BME280 on J10; the RV-8803 on J7.
+- [ ] Run the probe again: `i2c1` lists 0x36 and 0x32; `i2c2 on` lists the BME280 (0x76 or
+      0x77) and `i2c2 off` lists none.
+
+**6d. The Feather's battery**
+
+- [ ] With the meter: the LiPo's + is on the contact that meets + at the Feather's own socket, through
+      J22, J23 and the PH lead. JST-PH leads are sold both ways round, and a reversed cell
+      destroys the charger.
+- [ ] USB out. The LiPo in J22, the lead from J23 to the Feather, a jumper on J26 1 – 2. The board starts;
+      lifting the jumper turns it off.
+- [ ] The probe's `gauge mv=` is within 50 mV of the meter's reading at the cell.
+
+**6e. The Notecarrier-X**
+
+- [ ] JP1 is open: J8 pin 2 has no continuity to 3V3.
+- [ ] Mount it on the M2.5 posts with nylon screws. Nothing on its underside touches the carrier.
+      Fit the LTE and GPS antennas before it has power.
+- [ ] Keep its own LiPo: in its own socket, or through J24, J25 and a jumper on J26 3 – 4, with the
+      polarity checked as in 6d. Leave J27 empty.
+- [ ] A Qwiic lead from its Qwiic socket to J8.
+- [ ] The probe's `i2c1` lists 0x36, 0x32 and 0x17 (and 0x6a, its charger).
+
+**6f. The display, the card and the key**
+
+- [ ] USB and both batteries out. The 2.13" HAT on J4 with the straight lead: check that VCC and GND
+      reach the same pins at both ends. A FAT32 card in J6, the off-board key on J3.
+- [ ] `fs3-epd213-probe`: `wsepaper: sd` mounts, writes and compares; the pages draw cleanly; VSW reads 0 V
+      while it sleeps, and the display comes back on each of 10 wakes.
+- [ ] `feathers3-probe` again: the off-board key counts, and its LED follows it.
+- [ ] The 1.3" OLED, if used, is on J11 and is powered by LDO2, not VSW: `fs3-oled-probe`.
+
+`fs3-epaper-probe` expects the 4.2" module on 3V3 and never turns VSW on, so it cannot check
+that module on J4 or J5. The FeatherS3D build does (6h).
+
+**6g. The whole survey**
+
+- [ ] `fs3-survey` with the baseline's settings, in the baseline's place. The log has `nvs ESP_OK`, `spi ESP_OK`,
+      `sd mount ESP_OK`, `bme280 found`, both battery voltages and `csv written`.
+- [ ] A GPS fix, a cellular network and a Notehub sync, comparable with the baseline. The sync causes no
+      second `survey: start` line.
+- [ ] Asleep: VSW and LDO2's 3V3 (J10 pin 2) read 0 V and the key's LED is off. The key starts another survey.
+- [ ] Once on both batteries with USB out, outdoors.
+
+**6h. The bench lines and the product build**
+
+- [ ] J14 to the slot: EN, BOOT, GND. From the bench: a reset, download mode, and a wake from sleep by RST (C-40.9).
+      Then press the Feather's own RST with the bench connected: the program starts, with no
+      `waiting for download`.
+- [ ] The FeatherS3D build: L50 names each fitted panel (the 4.2" e-paper on J4, the 3.12" OLED on
+      J16); the BME280, the clock and the Notecard work as before the move.
+
+**6i. The shared cell (optional, last; C-33.1)**
+
+- [ ] The Notecarrier's own LiPo, J24, J25 and its USB-C all empty, and labelled so.
+- [ ] J27's lead: at most 150 mm, at least 22 AWG, polarity checked at the Notecarrier's header before it is joined.
+- [ ] A bench supply at 3.5 V, 3 A limit, in place of the cell in J22: a forced Notecard sync completes with no
+      second start line. Only then fit the cell.
+
+## 7. The add-on boards on the bench
+
+One board at a time, with steps 1 – 5 passed. USB and batteries out to plug in; a LiPo fitted
+in J22, since both boards run from VBAT.
+
+- [ ] The analog board on J12, `feathers3-probe`: `carrier analog board found` (0x49 with GPIO 18 high,
+      gone with it low), and the BME280 answers both times.
+- [ ] The loop (NFR-29.1), with the FeatherS3D build and `loop` `in`: the calibrator at 4, 8, 12, 16 and
+      20 mA, each value within ±0.25 % of span.
+- [ ] The serial board on J13: `fs3-survey` and the FeatherS3D build run as before, with V5I at 0 V.
+
+These wait for firmware: the FeatherS3D build has neither input yet (Phase 21).
+
 - [ ] The probe channel (FR-40.9): the reference at 0, 1.25, 2.5, 3.75 and 5 V, each `volt=`
       within 12.5 mV.
 - [ ] The serial port (FR-40.12): the MB7569 aimed at a board 1.00 m away, L37 within
       0.02 m; with the board removed beyond its range, L38 `nonum`.
 
-## 7. Sleep current (NFR-40.1)
+## 8. Sleep current (NFR-40.1)
 
 As in [Measuring the sleep current](../docs/Method/project/feathers3-build.md#measuring-the-sleep-current),
 with the build asleep and GPIO 18 and GPIO 33 held low:
 
-- [ ] The carrier alone with the 36 µA set of parts: within a few µA of 36 µA.
+- [ ] The carrier with the 36 µA set of parts (6e's, no display): within a few µA of 36 µA. About 0.3 mA more
+      points to an unpowered Notecarrier; about 3 mA more, to VSW left on.
 - [ ] Plus the analog board, then plus the serial board: each adds under about 1 µA
       (R1's pull-down is idle, Q1 off).
 - [ ] The displays fitted, VSW off.
@@ -139,5 +252,5 @@ Add each figure to the sleep-current table in
 With every step passed and S1 – S10 settled, draft FSD §40.2's changes for the user's
 approval: the carrier's TPS22917 in place of the Pololu #2808, the ISO1642 in both add-on
 boards, the MT3608 front end, the isolated DC-DCs as fitted (S1, S3), and C-40.6's
-reading of the converters' ratings. The tests that remain (steps 4 – 7) go into
+reading of the converters' ratings. The tests that remain (steps 4 – 8) go into
 `testing/test-plan.yaml` with the requirements they verify.

@@ -16,14 +16,16 @@ static lcd_panel_t panel = LCD_PANEL_OLED;
 #include "freertos/task.h"
 
 // §40.2: the display supply's switch latches, so its CTRL is driven high (on)
-// or low (off) for a moment and then left floating.
+// or low (off) and then left floating. The survey carrier's TPS22917 latches
+// through its own output, which takes about 4 ms to rise and longer to
+// discharge, so CTRL is held for 50 ms (10 ms is one tick: 0 to 10 ms).
 static void supply_ctrl(int level)
 {
     gpio_hold_dis(BOARD_DISPLAY_SUPPLY);
     gpio_config_t c = {.pin_bit_mask = 1ULL << BOARD_DISPLAY_SUPPLY, .mode = GPIO_MODE_OUTPUT};
     gpio_config(&c);
     gpio_set_level(BOARD_DISPLAY_SUPPLY, level);
-    vTaskDelay(pdMS_TO_TICKS(10));
+    vTaskDelay(pdMS_TO_TICKS(50));
     c.mode = GPIO_MODE_INPUT;
     gpio_config(&c);
 }

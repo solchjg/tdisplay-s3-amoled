@@ -34,8 +34,8 @@ Each board's `fab/` folder holds what a board house and an assembler need:
 
 ## 1. Close the open checks
 
-None of the boards has been built yet. Settle these before ordering. Each one is
-explained in "Before ordering" in
+Settle these before ordering, or before the parts go together if the boards are already
+made. Each one is explained in "Before ordering" in
 [fs3-survey-carrier.md](../docs/Method/project/fs3-survey-carrier.md#before-ordering).
 
 - [ ] **Notecarrier-X holes.** Check that a Notecarrier-X v1.3 has the v1.2 drawing's
@@ -138,7 +138,8 @@ Besides the boards' own parts, the build needs:
 
 [checkout.md](checkout.md) is the checkout for all three boards: receiving inspection
 (with what PCBWay's assembly photos show), the boards unpowered, each powered alone,
-isolation, the boards together on the bench and the sleep current.
+isolation, the move of the FeatherS3D and the Notecarrier-X onto the carrier, the add-on
+boards on the bench and the sleep current.
 
 ## 6. Install
 

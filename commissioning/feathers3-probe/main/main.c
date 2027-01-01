@@ -10,10 +10,16 @@
 //      STEMMA QT marked I2C2, SDA 16, SCL 15), reading the BME280's chip id; then
 //      LDO2 off and the same scan, which should find nothing; LDO2 stays off,
 //      then on, CONFIG_PROBE_LDO2_HOLD_S each, for a meter on that socket's 3V3;
+//   With CONFIG_PROBE_CARRIER (the default) it then checks the survey carrier
+//   (docs/Method/project/fs3-survey-carrier.md): the pull-ups on GPIO 0 and 1;
+//   the display supply latched on, then off, with GPIO 17 floating, read
+//   through the microSD's pull-ups to VSW on GPIO 37 and 38; and the switched
+//   bus with the analog board's supply (GPIO 18) on, then off.
 //   4. watches the user key on GPIO 1 (low when pressed), the blue LED on
-//      GPIO 13 following it;
+//      GPIO 13 (and the carrier key's LED on GPIO 3) following it;
 //   5. pin walk (R-44): toggles each header pin §40.2 uses at 1 Hz for
-//      CONFIG_PROBE_WALK_S s, one at a time, so a meter or LED finds it;
+//      CONFIG_PROBE_WALK_S s, one at a time, so a meter or LED finds it
+//      (off by default on the carrier);
 //   6. sleep current (NFR-40.1): deep sleep CONFIG_PROBE_SLEEP_S with LDO2 off
 //      and held off; measure the battery current. USB leaves the host while
 //      the chip sleeps and returns when it wakes.
@@ -43,6 +49,13 @@
 #define PIN_LDO2 39
 #define PIN_KEY 1
 #define PIN_LED 13
+#define PIN_BOOT 0
+#define PIN_KEY_LED 3  // the carrier's off-board key LED (J3)
+#define PIN_SUPPLY 17  // the display switch's CTRL
+#define PIN_ANALOG 18  // the analog board's supply enable
+#define PIN_SD_MISO 37
+#define PIN_SD_CS 38
+#define ADS_ADDR 0x49  // the analog board's ADS1115
 #define GAUGE_ADDR 0x36
 #define BME_ADDR_A 0x76
 #define BME_ADDR_B 0x77
@@ -257,6 +270,102 @@ static void switched_bus(void)
     ldo2(false);
 }
 
+// --- the survey carrier ---------------------------------------------------
+
+#if CONFIG_PROBE_CARRIER
+// A pin's level against the chip's own pull-down (about 45 kΩ): 1 only when
+// something stronger holds it up, such as a 10 kΩ pull-up.
+static int held_up(int pin)
+{
+    gpio_config_t c = {.pin_bit_mask = 1ULL << pin, .mode = GPIO_MODE_INPUT,
+                       .pull_down_en = GPIO_PULLDOWN_ENABLE};
+    gpio_config(&c);
+    wait_ms(50);
+    int v = gpio_get_level(pin);
+    c.pull_down_en = GPIO_PULLDOWN_DISABLE;
+    gpio_config(&c);
+    return v;
+}
+
+// Drives CTRL for 50 ms, then lets it float: the switch latches through its output.
+static void supply_ctrl(int level)
+{
+    gpio_config_t c = {.pin_bit_mask = 1ULL << PIN_SUPPLY, .mode = GPIO_MODE_OUTPUT};
+    gpio_config(&c);
+    gpio_set_level(PIN_SUPPLY, level);
+    wait_ms(50);
+    c.mode = GPIO_MODE_INPUT;
+    gpio_config(&c);
+}
+
+// VSW through R6 (GPIO 37) and R5 (GPIO 38), its pull-ups on the microSD's lines.
+static void vsw(const char *when, int want)
+{
+    int a = held_up(PIN_SD_MISO), b = held_up(PIN_SD_CS);
+    say("carrier vsw %s: gpio37=%d gpio38=%d%s", when, a, b, a == want && b == want ? " ok" : " CHECK");
+}
+
+static void display_supply(void)
+{
+    supply_ctrl(0);
+    wait_ms(500);
+    vsw("off", 0);
+    supply_ctrl(1);
+    vsw("on", 1);
+    printf("fs3probe: vsw ON for %d s, gpio17 floating: J5 pin 1 should read 3.3 V now\n",
+           CONFIG_PROBE_VSW_HOLD_S);
+    fflush(stdout);
+    wait_ms(CONFIG_PROBE_VSW_HOLD_S * 1000);
+    vsw("still on", 1);
+    supply_ctrl(0);
+    wait_ms(2000);
+    vsw("off again", 0);
+}
+
+static void analog_scan(const char *name, bool *seen)
+{
+    i2c_master_bus_handle_t b = bus_open(1, PIN_I2C2_SDA, PIN_I2C2_SCL, true);
+    if (b) {
+        scan(b, name, seen);
+        i2c_del_master_bus(b);
+    }
+}
+
+// The analog board's ADS1115 answers only with GPIO 18 high; the BME280 always.
+static void analog_board(void)
+{
+    bool on[128] = {0}, off[128] = {0};
+    ldo2(true);
+    gpio_set_level(PIN_ANALOG, 1);
+    gpio_config_t c = {.pin_bit_mask = 1ULL << PIN_ANALOG, .mode = GPIO_MODE_OUTPUT};
+    gpio_config(&c);
+    wait_ms(500);
+    analog_scan("i2c2 with gpio18 high (0x49 the analog board)", on);
+    gpio_set_level(PIN_ANALOG, 0);
+    wait_ms(1000);
+    analog_scan("i2c2 with gpio18 low", off);
+    gpio_reset_pin(PIN_ANALOG);
+    gpio_set_pull_mode(PIN_ANALOG, GPIO_FLOATING);
+    bus_pins_float();
+    ldo2(false);
+    say("carrier analog board %s%s", on[ADS_ADDR] ? "found" : "none (fine if J12 is empty)",
+        off[ADS_ADDR] ? " CHECK: still answers with gpio18 low" : "");
+    for (int a = BME_ADDR_A; a <= BME_ADDR_B; a++) {
+        if (on[a] != off[a]) {
+            say("carrier bme280 0x%02x answers only with gpio18 %s CHECK", a, on[a] ? "high" : "low");
+        }
+    }
+}
+
+static void carrier(void)
+{
+    int boot = held_up(PIN_BOOT), k = held_up(PIN_KEY);
+    say("carrier pull-ups: gpio0=%d gpio1=%d%s", boot, k, boot && k ? " ok" : " CHECK (R11, R1)");
+    display_supply();
+    analog_board();
+}
+#endif
+
 // --- user key and pin walk ------------------------------------------------
 
 static void key(void)
@@ -268,6 +377,9 @@ static void key(void)
                        .pull_up_en = GPIO_PULLUP_ENABLE};
     gpio_config(&k);
     gpio_config_t l = {.pin_bit_mask = 1ULL << PIN_LED, .mode = GPIO_MODE_OUTPUT};
+#if CONFIG_PROBE_CARRIER
+    l.pin_bit_mask |= 1ULL << PIN_KEY_LED;
+#endif
     gpio_config(&l);
     printf("fs3probe: key gpio1 idle=%d; press it within %d s (the blue LED follows)\n",
            gpio_get_level(PIN_KEY), CONFIG_PROBE_KEY_S);
@@ -276,6 +388,9 @@ static void key(void)
     for (int i = 0; i < CONFIG_PROBE_KEY_S * 100; i++) {
         int v = gpio_get_level(PIN_KEY);
         gpio_set_level(PIN_LED, !v);
+#if CONFIG_PROBE_CARRIER
+        gpio_set_level(PIN_KEY_LED, !v);
+#endif
         if (last && !v) {
             presses++;
         }
@@ -283,6 +398,9 @@ static void key(void)
         wait_ms(10);
     }
     gpio_set_level(PIN_LED, 0);
+#if CONFIG_PROBE_CARRIER
+    gpio_reset_pin(PIN_KEY_LED);
+#endif
     gpio_reset_pin(PIN_KEY);
     say("key gpio1 presses=%d%s", presses, presses ? "" : " (none seen; fine if no key is wired)");
 }
@@ -345,6 +463,9 @@ void app_main(void)
     chip();
     always_on_bus();
     switched_bus();
+#if CONFIG_PROBE_CARRIER
+    carrier();
+#endif
     key();
     walk();
     recap_print();
